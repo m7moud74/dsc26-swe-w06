@@ -12,12 +12,18 @@ def estimate_cost_usd(provider: LLMProvider, prompt: str, max_output_tokens: int
 
     (count_tokens(prompt) * price_in_per_mtok + max_output_tokens * price_out_per_mtok) / 1e6
     """
-    raise NotImplementedError
+    return (
+        provider.count_tokens(prompt) * provider.price_in_per_mtok
+        + max_output_tokens * provider.price_out_per_mtok
+    ) / 1_000_000
 
 
 def actual_cost_usd(provider: LLMProvider, prompt: str, output_tokens: int) -> float:
     """The same formula with the tokens actually produced."""
-    raise NotImplementedError
+    return (
+        provider.count_tokens(prompt) * provider.price_in_per_mtok
+        + output_tokens * provider.price_out_per_mtok
+    ) / 1_000_000
 
 
 class DailyBudget:
@@ -25,17 +31,36 @@ class DailyBudget:
     starts from zero."""
 
     def __init__(self, limit_usd: float, today: Callable[[], date] = lambda: datetime.now(UTC).date()):
-        raise NotImplementedError
+        self.limit_usd = float(limit_usd)
+        self._today = today
+        self._date = today()
+        self._spent: dict[str, float] = {}
+
+    def _roll_if_needed(self) -> None:
+        """A change of day wipes every tenant's spend."""
+        current = self._today()
+        if current != self._date:
+            self._date = current
+            self._spent.clear()
 
     def remaining(self, tenant: str) -> float:
         """How much `tenant` can still spend today."""
-        raise NotImplementedError
+        self._roll_if_needed()
+        return max(0.0, self.limit_usd - self._spent.get(tenant, 0.0))
 
     def try_reserve(self, tenant: str, amount: float) -> bool:
         """Reserve `amount` for `tenant` and return True, only if amount <= remaining(tenant)."""
-        raise NotImplementedError
+        self._roll_if_needed()
+        available = max(0.0, self.limit_usd - self._spent.get(tenant, 0.0))
+        if amount <= available:
+            self._spent[tenant] = self._spent.get(tenant, 0.0) + amount
+            return True
+        return False
 
     def settle(self, tenant: str, reserved: float, actual: float) -> None:
         """Replace a reservation with the actual cost (actual may be 0, or more or less than
         reserved)."""
-        raise NotImplementedError
+        self._roll_if_needed()
+        spent = self._spent.get(tenant, 0.0)
+        # The clamp only matters if a reservation straddles a day change.
+        self._spent[tenant] = max(0.0, spent - reserved + actual)

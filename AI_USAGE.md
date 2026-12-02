@@ -1,22 +1,32 @@
 # AI usage
 
-Keep all three headings exactly as they are. If this file is missing or any heading is
-missing, the grader stops and gives 0 ("AI_USAGE.md missing or incomplete"). The content
-is not scored, but your Track Mentor reads it and the W8 defence can ask about it.
-
 ## Tools
 
-<!-- Which tools you used (ChatGPT, Copilot, Claude, Cursor, none...) and for which parts. -->
+- OpenCode (in-app coding agent, model: DeepSeek V4.1 Flash Free) to read the starter,
+  implement `app/budget.py`, `app/stream.py` and `app/main.py`, and run the public tests plus
+  extra local regression checks for fallback, deadlines, budgets and early close.
 
 ## What AI got wrong
 
-<!-- At least one thing an assistant got wrong that you changed, and how you noticed
-(a test failed, the docs said otherwise, you ran it). -->
+- The first local deadline test assumed that any first-token timeout meant the overall deadline
+  had passed. It actually fell back to the next provider and ended with `all_providers_failed`.
+  The failing assertion showed me that the test setup was wrong; I made the overall deadline the
+  binding timeout so the test exercised `deadline_exceeded`.
+- An early idea was to raise the `429` inside the async-generator endpoint. I checked FastAPI's
+  `fastapi.sse` routing and saw that the generator body runs only after the `200` SSE response has
+  started, so I moved validation and the budget pre-check into a dependency that runs first.
 
 ## In my own words
 
-<!-- Answer without AI, one or two sentences each. -->
-
 1. Why is it safe to switch provider before the first token and not after?
 
+   Before the first token nothing has been shown to the lawyer, so an invisible failed attempt can
+   be retried on another provider without changing the answer. After the first token the user is
+   already reading that provider's text, so switching would mix two different answers and make the
+   explanation incoherent.
+
 2. Which checks did you put before the stream starts, and why could they not be error events instead?
+
+   I checked the tenant header, the clause length and the language, then checked that the tenant can
+   afford the cheapest provider's worst-case estimate. These must be normal `422`/`429` responses
+   because once the SSE response starts the status code is already `200` and can no longer change.
