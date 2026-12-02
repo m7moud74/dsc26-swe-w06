@@ -57,7 +57,7 @@ def create_app(providers: Sequence[LLMProvider], budget: DailyBudget,
             },
         )
 
-    def prepare(
+    async def prepare(
         payload: _ExplainRequest,
         tenant: Annotated[str, Header(alias="X-Tenant-ID", min_length=1, max_length=64)],
     ) -> _PreparedRequest:

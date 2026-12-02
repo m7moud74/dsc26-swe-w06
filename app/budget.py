@@ -46,12 +46,12 @@ class DailyBudget:
     def remaining(self, tenant: str) -> float:
         """How much `tenant` can still spend today."""
         self._roll_if_needed()
-        return max(0.0, self.limit_usd - self._spent.get(tenant, 0.0))
+        return self.limit_usd - self._spent.get(tenant, 0.0)
 
     def try_reserve(self, tenant: str, amount: float) -> bool:
         """Reserve `amount` for `tenant` and return True, only if amount <= remaining(tenant)."""
         self._roll_if_needed()
-        available = max(0.0, self.limit_usd - self._spent.get(tenant, 0.0))
+        available = self.limit_usd - self._spent.get(tenant, 0.0)
         if amount <= available:
             self._spent[tenant] = self._spent.get(tenant, 0.0) + amount
             return True
@@ -62,5 +62,4 @@ class DailyBudget:
         reserved)."""
         self._roll_if_needed()
         spent = self._spent.get(tenant, 0.0)
-        # The clamp only matters if a reservation straddles a day change.
-        self._spent[tenant] = max(0.0, spent - reserved + actual)
+        self._spent[tenant] = spent - reserved + actual
